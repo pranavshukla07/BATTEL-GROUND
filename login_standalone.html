@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECURE AUTHORIZATION | ABSS STA-CENTER</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #020617;
+            --panel-bg: rgba(15, 23, 42, 0.8);
+            --accent-primary: #06b6d4;
+            --accent-secondary: #f97316;
+            --font-tactical: 'Orbitron', sans-serif;
+            --font-mono: 'Roboto Mono', monospace;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: white;
+            font-family: var(--font-tactical);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .bg-grid {
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+        }
+
+        .scanline {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: rgba(6, 182, 212, 0.1);
+            top: 0;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.5);
+            animation: scan 8s linear infinite;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        @keyframes scan {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(100vh); }
+        }
+
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .login-card {
+            width: 480px;
+            padding: 3rem;
+            position: relative;
+            z-index: 20;
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .panel-accent {
+            position: absolute;
+            width: 2rem;
+            height: 2rem;
+            border-width: 4px;
+            border-style: solid;
+            border-color: var(--accent-primary);
+        }
+
+        .panel-accent.top-left { top: 0; left: 0; border-right: none; border-bottom: none; }
+        .panel-accent.bottom-right { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+        .tactical-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            padding: 1rem;
+            color: var(--accent-primary);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            transition: all 0.3s;
+        }
+
+        .tactical-input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            background: rgba(6, 182, 212, 0.1);
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
+        }
+
+        .auth-button {
+            width: 100%;
+            background: var(--accent-primary);
+            color: var(--bg-color);
+            border: none;
+            padding: 1.25rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .auth-button:hover {
+            background: #22d3ee;
+            box-shadow: 0 0 30px rgba(6, 182, 212, 0.4);
+        }
+
+        .auth-logs {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            height: 100px;
+            overflow-y: auto;
+            color: rgba(6, 182, 212, 0.8);
+            margin-top: 2rem;
+            border-top: 1px solid rgba(6, 182, 212, 0.2);
+            padding-top: 1rem;
+        }
+
+        .log-entry { margin-bottom: 0.4rem; }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+    <div class="bg-grid"></div>
+    <div class="scanline"></div>
+
+    <div class="absolute top-12 text-center opacity-60">
+        <div class="text-amber-500 font-bold tracking-[0.8em] text-[10px] mb-2 uppercase">ADGPI - INDIAN ARMY</div>
+        <div class="text-white text-3xl font-bold tracking-[0.4em] uppercase">STA-CENTER // SECTOR 7-NW</div>
+    </div>
+
+    <div class="login-card glass-panel" id="card">
+        <div class="panel-accent top-left"></div>
+        <div class="panel-accent bottom-right"></div>
+
+        <div class="flex items-center gap-4 mb-8 pb-4 border-b border-cyan-500/20">
+            <svg class="text-cyan-500 animate-pulse" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <h2 class="tracking-[0.2em] font-bold uppercase text-sm">Secure Authorization</h2>
+        </div>
+
+        <form id="loginForm" class="space-y-6">
+            <div class="space-y-2">
+                <label class="text-[10px] text-white/40 tracking-widest uppercase">Officer Tactical ID</label>
+                <input type="text" value="IA-MAJOR-RAJ" class="tactical-input" readonly>
+            </div>
+            <div class="space-y-2">
+                <label class="text-[10px] text-white/40 tracking-widest uppercase">Operational Crypt-Key</label>
+                <input type="password" value="********" class="tactical-input" readonly>
+            </div>
+
+            <div class="bg-amber-500/5 border border-amber-500/20 p-4 text-[9px] text-amber-500 italic font-mono leading-relaxed">
+                WARNING: UNAUTHORIZED ACCESS TO STA-CENTER NW IS PUNISHABLE UNDER IA MILITARY CODE SECTION 42. UPLINK TRACKING IS ACTIVE.
+            </div>
+
+            <button type="submit" class="auth-button" id="submitBtn">Initiate Uplink</button>
+        </form>
+
+        <div id="authSequence" class="hidden mt-6">
+            <div class="flex justify-between text-[10px] text-cyan-400 mb-2 font-mono">
+                <span>SYNCING NAVIC HUB...</span>
+                <span id="percent">0%</span>
+            </div>
+            <div class="w-full h-1 bg-white/10 mb-6">
+                <div id="bar" class="h-full bg-cyan-500 w-0 transition-all duration-300 shadow-[0_0_10px_#06b6d4]"></div>
+            </div>
+            <div class="auth-logs" id="logs"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const card = document.getElementById('card');
+        const seq = document.getElementById('authSequence');
+        const bar = document.getElementById('bar');
+        const percent = document.getElementById('percent');
+        const logsContainer = document.getElementById('logs');
+
+        const authLogs = [
+            'ESTABLISHING ENCRYPTED LINK...',
+            'ACQUIRING NAVIC SATELLITE LOCK...',
+            'VERIFYING OFFICER BIOMETRICS...',
+            'IA-SECURE-SOCKETS HANDSHAKE...',
+            'ACCESS GRANTED: WELCOME MAJOR.'
+        ];
+
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            form.classList.add('hidden');
+            seq.classList.remove('hidden');
+            card.classList.add('translate-y-[-20px]');
+            
+            let progress = 0;
+            let logIdx = 0;
+
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 15) + 5;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        window.location.href = 'army.html';
+                    }, 1000);
+                }
+                bar.style.width = progress + '%';
+                percent.innerText = progress + '%';
+
+                if (logIdx < authLogs.length && progress > (logIdx + 1) * 20) {
+                    const l = document.createElement('div');
+                    l.className = 'log-entry';
+                    l.innerHTML = `<span class="text-cyan-500 mr-2">></span> ${authLogs[logIdx]}`;
+                    logsContainer.appendChild(l);
+                    logIdx++;
+                }
+            }, 300);
+        };
+    </script>
+</body>
+</html>

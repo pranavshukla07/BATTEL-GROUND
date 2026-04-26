@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABSS | INDIA SECTOR NW</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #020617;
+            --panel-bg: rgba(15, 23, 42, 0.8);
+            --accent-primary: #06b6d4;
+            --accent-secondary: #f97316;
+            --accent-alert: #ef4444;
+            --font-tactical: 'Orbitron', sans-serif;
+            --font-mono: 'Roboto Mono', monospace;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: white;
+            font-family: var(--font-tactical);
+            overflow: hidden;
+        }
+
+        .glass {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        @keyframes scan {
+            0% {
+                top: 0%;
+            }
+
+            100% {
+                top: 100%;
+            }
+        }
+
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: scale(0);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .animate-scan {
+            animation: scan 4s linear infinite;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        .tactical-tooltip {
+            background: #0f172a;
+            border: 1px solid #06b6d4;
+            color: cyan;
+            font-size: 8px;
+            font-weight: bold;
+        }
+
+        .alert-tooltip {
+            background: #450a0a;
+            border: 1px solid #ef4444;
+            color: #fecaca;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 0.5;
+            }
+
+            50% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0.5;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const App = () => {
+            const [logs, setLogs] = useState([
+                { timestamp: new Date().toLocaleTimeString(), msg: "SYSTEM INITIALIZED", alert: false },
+                { timestamp: new Date().toLocaleTimeString(), msg: "CONNECTING TO SATELLITE...", alert: false }
+            ]);
+            const [targets, setTargets] = useState([]);
+            const [persistentDrones, setPersistentDrones] = useState([]);
+            const [isThermal, setIsThermal] = useState(false);
+            const [isLidar, setIsLidar] = useState(false);
+            const [isThermalX, setIsThermalX] = useState(false);
+            const [isGlobal, setIsGlobal] = useState(false);
+            const [btConnected, setBtConnected] = useState(false);
+            const [btPairing, setBtPairing] = useState(false);
+            const [showGpsModal, setShowGpsModal] = useState(false);
+            const [satellites, setSatellites] = useState([]);
+            const [isDefending, setIsDefending] = useState(false);
+            const [flash, setFlash] = useState(false);
+            const [friendlies, setFriendlies] = useState([
+                { id: 'ALPHA-1', lat: 26.9124, lng: 70.9229, x: 30, y: 40 },
+                { id: 'ALPHA-2', lat: 26.9130, lng: 70.9235, x: 35, y: 45 },
+                { id: 'BRAVO-LEAD', lat: 26.9110, lng: 70.9210, x: 60, y: 20 },
+            ]);
+            const [coords, setCoords] = useState({ lat: 26.9124, lng: 70.9229 });
+            const [gpsStatus, setGpsStatus] = useState('SYNCING...');
+            const [stats, setStats] = useState({
+                threatLevel: 'LOW',
+                detections: 12,
+                droneCount: 0,
+            });
+
+            const mapRef = useRef(null);
+            const markersRef = useRef({});
+
+            useEffect(() => {
+                if (!mapRef.current) {
+                    mapRef.current = L.map('map', { zoomControl: false }).setView([26.9124, 70.9229], 13);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapRef.current);
+                }
+            }, []);
+
+            useEffect(() => {
+                if (mapRef.current) {
+                    if (isGlobal) {
+                        mapRef.current.setView([20.5937, 78.9629], 5);
+                    } else {
+                        mapRef.current.setView([26.9124, 70.9229], 13);
+                    }
+                    setTimeout(() => mapRef.current.invalidateSize(), 500);
+                }
+            }, [isGlobal]);
+
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    // Update Friendlies (Small movement)
+                    setFriendlies(prev => prev.map(f => ({
+                        ...f,
+                        lat: (f.lat || 26.9124) + (Math.random() - 0.5) * 0.0005,
+                        lng: (f.lng || 70.9229) + (Math.random() - 0.5) * 0.0005
+                    })));
+
+                    // Update Map Markers for Friendlies
+                    if (mapRef.current && L) {
+                        friendlies.forEach(f => {
+                            if (!markersRef.current[f.id]) {
+                                markersRef.current[f.id] = L.circleMarker([f.lat, f.lng], {
+                                    radius: 5, color: '#06b6d4', weight: 2, fillOpacity: 0.8
+                                }).addTo(mapRef.current).bindTooltip(f.id, { permanent: true, direction: 'top', className: 'tactical-tooltip' });
+                            } else {
+                                markersRef.current[f.id].setLatLng([f.lat, f.lng]);
+                            }
+                        });
+                    }
+
+                    // Update Coords (Main Station)
+                    if (btConnected) {
+                        setCoords(prev => ({
+                            lat: prev.lat + (Math.random() - 0.5) * 0.0001,
+                            lng: prev.lng + (Math.random() - 0.5) * 0.0001
+                        }));
+                    }
+
+                    // Update GPS
+                    setGpsStatus(prev => {
+                        if (prev === 'LOCKED') return 'LOCKED';
+                        if (Math.random() > 0.95) return 'LOCKED';
+                        return 'SYNCING...';
+                    });
+
+                    // Update Targets
+                    const isNewTarget = Math.random() > 0.6;
+                    if (isNewTarget) {
+                        const types = ['DRONE', 'PERSONNEL', 'VEHICLE'];
+                        const type = types[Math.floor(Math.random() * types.length)];
+                        const timestamp = new Date().toLocaleTimeString();
+
+                        const newTarget = {
+                            id: Math.floor(Math.random() * 1000),
+                            type,
+                            x: 200 + Math.random() * 400,
+                            y: 100 + Math.random() * 200,
+                            conf: (0.7 + Math.random() * 0.29).toFixed(2),
+                            lat: 26.9124 + (Math.random() - 0.5) * 0.02,
+                            lng: 70.9229 + (Math.random() - 0.5) * 0.02
+                        };
+
+                        setTargets(prev => [newTarget, ...prev].slice(0, 5));
+
+                        // Add marker for drone on map if it's a drone
+                        if (type === 'DRONE' && mapRef.current) {
+                            setPersistentDrones(prev => [{
+                                id: newTarget.id,
+                                lat: newTarget.lat,
+                                lng: newTarget.lng,
+                                timestamp: new Date().toLocaleTimeString()
+                            }, ...prev].slice(0, 5));
+
+                            const droneMarker = L.circleMarker([newTarget.lat, newTarget.lng], {
+                                radius: 10, color: '#ff0000', weight: 4, fillOpacity: 0.9, fillColor: '#ff0000'
+                            }).addTo(mapRef.current);
+
+                            droneMarker.bindTooltip(`TARGET-UAV-${newTarget.id}`, {
+                                permanent: true, direction: 'right', className: 'hover-tooltip alert-tooltip shadow-red-500 shadow-lg'
+                            });
+
+                            // Remove after a while
+                            setTimeout(() => {
+                                if (mapRef.current) mapRef.current.removeLayer(droneMarker);
+                            }, 60000);
+                        }
+
+                        setLogs(prev => [{
+                            timestamp,
+                            msg: `DETECTED: ${type} IN SECTOR NW-4`,
+                            alert: type === 'DRONE'
+                        }, ...prev].slice(0, 20));
+
+                        if (type === 'DRONE') {
+                            setStats(prev => ({ ...prev, droneCount: prev.droneCount + 1, threatLevel: 'CRITICAL' }));
+                        }
+                    } else {
+                        setStats(prev => ({ ...prev, threatLevel: prev.droneCount > 0 ? 'CRITICAL' : 'LOW' }));
+                    }
+                }, 2000);
+                return () => clearInterval(interval);
+            }, [friendlies]);
+
+            return (
+                <div className="h-screen w-full bg-[#0a0f0a] text-cyan-300 font-tactical grid grid-cols-[300px_1fr_350px] grid-rows-[70px_1fr_100px] gap-2 p-2 overflow-hidden border-4 border-slate-900/50">
+
+                    {/* GPS MODAL */}
+                    {showGpsModal && (
+                        <div className="fixed inset-0 z-[5000] flex items-center justify-center bg-black/90 backdrop-blur-md">
+                            <div className="w-[600px] glass p-8 border-2 border-cyan-500 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-cyan-500/30 animate-pulse"></div>
+                                <h2 className="text-2xl font-bold tracking-[0.2em] mb-4 flex items-center gap-4">
+                                    <div className="w-8 h-8 rounded-full border-4 border-cyan-500 border-t-transparent animate-spin"></div>
+                                    NAVIC SATELLITE HANDSHAKE
+                                </h2>
+                                <div className="space-y-6 text-sm">
+                                    <div className="flex justify-between border-b border-cyan-500/20 pb-2 italic opacity-70">
+                                        <span>UPLINK FREQUENCY</span>
+                                        <span>S-BAND / L5-BAND (1176.45 MHz)</span>
+                                    </div>
+                                    <div className="flex justify-between border-b border-cyan-500/20 pb-2 italic opacity-70">
+                                        <span>SIGNAL STRENGTH</span>
+                                        <span className="text-green-400 font-mono">98% (STABLE)</span>
+                                    </div>
+                                    <div className="flex justify-between border-b border-cyan-500/20 pb-2 italic opacity-70">
+                                        <span>ORBITAL SLOT</span>
+                                        <span>NAV-7 [STA-CODE: IA-34R]</span>
+                                    </div>
+                                    <div className="h-4 w-full bg-slate-900 border border-cyan-500/30 relative overflow-hidden">
+                                        <div className="absolute inset-y-0 left-0 bg-cyan-500 animate-[pulse_1.5s_infinite]" style={{ width: '85%' }}></div>
+                                    </div>
+                                    <button
+                                        onClick={() => {
+                                            setShowGpsModal(false);
+                                            setGpsStatus('LOCKED');
+                                            setLogs(prev => [{ timestamp: new Date().toLocaleTimeString(), msg: "NAV-SATELLITE: ORBITAL LOCK CONFIRMED", alert: false }, ...prev]);
+                                        }}
+                                        className="w-full bg-cyan-600 hover:bg-cyan-400 text-slate-950 font-bold py-3 tracking-[0.3em] transition-all">
+                                        INITIATE SECURE LINK
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* HEADER: INDIAN ARMY BRANDING */}
+                    <div className="col-start-1 col-span-3 row-start-1 glass border-cyan-500/30 border-b flex items-center justify-between px-6 bg-gradient-to-r from-slate-950/80 via-slate-900/60 to-slate-950/80">
+                        <div className="flex items-center gap-6">
+                            <div className="flex flex-col">
+                                <span className="text-[10px] text-amber-500 font-bold tracking-[0.4em] drop-shadow-[0_0_8px_rgba(245,158,11,0.5)] uppercase italic">ADGPI - INDIAN ARMY</span>
+                                <h1 className="text-2xl font-bold tracking-widest text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]">STA-CENTER | SECTOR 7-NW</h1>
+                            </div>
+                            <div className="h-10 w-[2px] bg-cyan-500/30"></div>
+                            <div className="flex flex-col">
+                                <span className="text-[10px] opacity-50 uppercase tracking-widest">Surveillance & Target Acquisition</span>
+                                <div className="flex items-center gap-2">
+                                    <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e] animate-pulse"></div>
+                                    <span className="text-[10px] font-mono text-green-400 tracking-tighter">ENCRYPTED-LINK // NAVIC-HUB</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-8">
+                            <div className="text-right">
+                                <div className="text-[10px] opacity-60 font-mono">GRID: {coords.lat.toFixed(6)}N / {coords.lng.toFixed(6)}E</div>
+                                <div className="text-[10px] text-cyan-500 font-bold tracking-widest">STATUS: COMBAT_READY</div>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={() => setShowGpsModal(true)} className="bg-amber-600/30 border border-amber-500 px-3 py-1 text-[10px] hover:bg-amber-500 text-amber-100 transition-all font-bold tracking-widest uppercase">NAV-SYNC: {gpsStatus}</button>
+                                <button onClick={() => mapRef.current && mapRef.current.invalidateSize()} className="bg-slate-800 border border-slate-500 px-3 py-1 text-[10px] hover:bg-slate-700 text-white transition-all font-bold tracking-widest uppercase italic">RE-CALIBRATE</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* SIDEBAR LEFT */}
+                    <div className="col-start-1 row-start-2 row-span-2 glass flex flex-col border-cyan-500/20 border overflow-hidden bg-slate-950/40">
+                        <div className="flex-1 flex flex-col border-b border-cyan-500/20 overflow-hidden">
+                            <div className="bg-red-900/40 p-2 text-xs font-bold tracking-tighter text-red-100 border-b border-red-500/50 font-tactical uppercase">Target Acquisition (T-LIST)</div>
+                            <div className="p-4 space-y-2 overflow-y-auto flex-1">
+                                {persistentDrones.length === 0 ? (
+                                    <div className="text-[10px] opacity-30 text-center py-4 italic uppercase">Sector Clear // No Bogeys Detected</div>
+                                ) : persistentDrones.map(d => (
+                                    <div key={d.id} className="border border-red-500/30 bg-red-950/20 p-2 flex justify-between items-center group hover:bg-red-500/10 transition-all cursor-crosshair animate-pulse">
+                                        <div>
+                                            <div className="text-[10px] font-bold text-red-400">IA-UAV-{d.id}</div>
+                                            <div className="text-[8px] opacity-60 font-mono italic">X-COORD: {d.lat.toFixed(4)}N // Y-COORD: {d.lng.toFixed(4)}E</div>
+                                        </div>
+                                        <div className="text-[8px] bg-red-600 text-white px-2 py-0.5 rounded-sm font-bold uppercase">Locked</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex-1 flex flex-col border-b border-cyan-500/20 overflow-hidden">
+                            <div className="bg-slate-800/80 p-2 text-xs font-bold tracking-tighter text-cyan-100 border-b border-cyan-500/30 font-tactical uppercase">Surveillance Sensor Suite</div>
+                            <div className="p-2 space-y-2 overflow-y-auto flex-1">
+                                {['OPTICAL-IR', 'LIDAR-7', 'THERMAL-X'].map(s => (
+                                    <div key={s}
+                                        onClick={() => {
+                                            if (s.includes('IR')) setIsThermal(!isThermal);
+                                            if (s.includes('LIDAR')) setIsLidar(!isLidar);
+                                            if (s.includes('THERMAL-X')) setIsThermalX(!isThermalX);
+                                        }}
+                                        className={`border-l-4 p-2 cursor-pointer transition-all ${(s.includes('IR') && isThermal) || (s.includes('LIDAR') && isLidar) || (s.includes('THERMAL-X') && isThermalX)
+                                                ? 'border-amber-500 bg-amber-500/30'
+                                                : 'border-cyan-500/30 bg-slate-900/50 hover:bg-cyan-500/10'
+                                            }`}>
+                                        <div className="text-[10px] opacity-60 uppercase tracking-widest">{s}</div>
+                                        <div className={`text-sm font-bold ${(s.includes('IR') && isThermal) || (s.includes('LIDAR') && isLidar) || (s.includes('THERMAL-X') && isThermalX) ? 'text-amber-400' : 'text-cyan-400'}`}>
+                                            {(s.includes('IR') && isThermal) || (s.includes('LIDAR') && isLidar) || (s.includes('THERMAL-X') && isThermalX) ? '● ACTIVE_UPLINK' : '○ SYSTEM_READY'}
+                                        </div>
+                                    </div>
+                                ))}
+                                <div className={`border-l-4 p-2 mt-2 ${btConnected ? 'border-green-500 bg-green-500/10' : 'border-red-500 bg-red-500/10'}`}>
+                                    <div className="text-[10px] opacity-60 font-mono tracking-widest">BT-G7M LINK</div>
+                                    <div className={`text-sm font-bold ${btConnected ? 'text-green-400' : 'text-red-400'}`}>{btConnected ? 'LINK_ESTABLISHED' : btPairing ? 'SCANNING...' : 'LINK_TERMINATED'}</div>
+                                </div>
+                                {btConnected ? (
+                                    <button onClick={() => setBtConnected(false)} className="w-full bg-red-900/40 border border-red-500 text-red-100 p-2 text-[10px] font-bold tracking-[0.2em] hover:bg-red-700 transition-all uppercase">Disconnect Link</button>
+                                ) : (
+                                    <button onClick={() => {
+                                        setBtPairing(true);
+                                        setTimeout(() => {
+                                            setBtConnected(true);
+                                            setBtPairing(false);
+                                        }, 3000);
+                                    }} className="w-full bg-cyan-700/40 border border-cyan-500 text-cyan-100 p-2 text-[10px] font-bold tracking-[0.2em] hover:bg-cyan-500 transition-all uppercase">Initiate BT-Handshake</button>
+                                )}
+                            </div>
+                        </div>
+                        <div className="flex-1 flex flex-col overflow-hidden relative">
+                            <div className="bg-slate-800/80 p-2 text-xs font-bold tracking-tighter text-cyan-100 border-b border-cyan-500/30 flex justify-between items-center font-tactical uppercase">
+                                <span>Geo-Spatial Mapping</span>
+                                <button onClick={() => setIsGlobal(!isGlobal)} className="bg-amber-600 text-slate-950 px-2 text-[10px] font-bold hover:bg-white tracking-widest">{isGlobal ? 'SECTOR' : 'THEATER'}</button>
+                            </div>
+                            <div className="p-0 flex-1 relative bg-slate-950">
+                                <div className="absolute inset-0 grayscale opacity-90 invert contrast-[140%] brightness-75 pointer-events-none z-[10]"></div>
+                                <div id="map" className="w-full h-full shadow-[inset_0_0_50px_rgba(0,0,0,1)]"></div>
+                                <div className="absolute top-2 right-2 z-[1000] bg-slate-900/90 border border-amber-500/50 p-1.5 text-[9px] font-mono leading-tight text-amber-100">
+                                    {isGlobal ? 'IND-NW-NATIONAL' : 'RAJASTHAN 7-G'}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="p-4 space-y-2 border-t border-cyan-500/20 bg-slate-950/80">
+                            <button
+                                onClick={() => setIsDefending(!isDefending)}
+                                className={`w-full border p-2.5 text-[11px] font-bold transition-all font-tactical tracking-[0.2em] ${isDefending ? 'bg-red-600 border-red-400 text-white shadow-[0_0_20px_rgba(220,38,38,0.5)] animate-pulse' : 'bg-cyan-900/40 border-cyan-500 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950'}`}>
+                                {isDefending ? 'FIRE_CONTROL: AUTO_ARMED' : 'ENGAGE DEFENSE PROTOCOL'}
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setFlash(true);
+                                    setTargets([]);
+                                    setStats(prev => ({ ...prev, droneCount: 0, threatLevel: 'LOW' }));
+                                    setLogs(prev => [{ timestamp: new Date().toLocaleTimeString(), msg: "OPERATIONAL: SECTOR CLEARANCE COMPLETE", alert: true }, ...prev]);
+                                    setTimeout(() => setFlash(false), 800);
+                                }}
+                                className="w-full bg-red-950 border border-red-600 text-red-500 p-2.5 text-[11px] font-bold hover:bg-red-600 hover:text-white transition-all font-tactical tracking-[0.2em]">
+                                KINETIC TERMINATION [ALL]
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* MAIN FEED */}
+                    <div className="col-start-2 row-start-2 glass relative border-2 border-cyan-500/40 overflow-hidden">
+                        <div className={`absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=1200')] bg-cover bg-center transition-all duration-700 ${isThermal ? 'grayscale-0 brightness-150 contrast-150 sepia invert hue-rotate-[170deg]' :
+                                isLidar ? 'grayscale-0 brightness-100 contrast-125 sepia hue-rotate-[70deg] saturate-150' :
+                                    isThermalX ? 'grayscale-0 brightness-125 contrast-200 invert hue-rotate-[240deg] saturate-200' :
+                                        'grayscale opacity-50'
+                            }`}></div>
+                        <div className={`absolute inset-0 ${isThermal ? 'bg-amber-950/20' : isLidar ? 'bg-green-950/20' : isThermalX ? 'bg-blue-950/40' : 'bg-gradient-to-t from-slate-950/80 to-transparent'}`}></div>
+                        {isLidar && (
+                            <div className="absolute inset-0 z-10 pointer-events-none opacity-40">
+                                <div className="absolute inset-0 grid grid-cols-12 grid-rows-12">
+                                    {Array.from({ length: 144 }).map((_, i) => <div key={i} className="border-[0.5px] border-green-500/30 animate-pulse" style={{ animationDelay: `${i * 0.05}s` }}></div>)}
+                                </div>
+                                <div className="absolute bottom-0 inset-x-0 h-1/2 bg-gradient-to-t from-green-500/20 to-transparent animate-bounce" style={{ animationDuration: '3s' }}></div>
+                            </div>
+                        )}
+                        {flash && <div className="absolute inset-0 bg-red-600/60 z-[50] animate-pulse"></div>}
+                        {isDefending && (
+                            <div className="absolute inset-0 border-[20px] border-red-500/10 pointer-events-none z-10 flex items-center justify-center">
+                                <div className="text-red-500 text-xs font-bold tracking-[1em] pulse">WEAPONS LOCKED / AUTO-FIRE ACTIVE</div>
+                            </div>
+                        )}
+                        <div className="absolute top-4 left-4 w-16 h-16 border-t-2 border-l-2 border-cyan-500"></div>
+                        <div className="absolute top-4 right-4 w-16 h-16 border-t-2 border-r-2 border-cyan-500"></div>
+                        <div className="absolute bottom-4 left-4 w-16 h-16 border-b-2 border-l-2 border-cyan-500"></div>
+                        <div className="absolute bottom-4 right-4 w-16 h-16 border-b-2 border-r-2 border-cyan-500"></div>
+                        <div className="absolute inset-x-0 h-[1px] bg-cyan-500/20 top-1/2 -translate-y-1/2"></div>
+                        <div className="absolute inset-y-0 w-[1px] bg-cyan-500/20 left-1/2 -translate-x-1/2"></div>
+
+                        {/* Live Targets */}
+                        {targets.map(t => (
+                            <div key={t.id} className="absolute border-2 transition-all duration-500" style={{
+                                left: `${t.x}px`, top: `${t.y}px`,
+                                width: t.type === 'DRONE' ? '40px' : '30px',
+                                height: t.type === 'DRONE' ? '40px' : '60px',
+                                borderColor: t.type === 'DRONE' ? '#ef4444' : '#06b6d4'
+                            }}>
+                                <div className={`absolute -top-6 left-0 text-[10px] whitespace-nowrap font-bold ${t.type === 'DRONE' ? 'text-red-400' : 'text-cyan-400'}`}>
+                                    IA-STA: {t.type} [{t.conf}]
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* SIDEBAR RIGHT: EVENT LOG */}
+                    <div className="col-start-3 row-start-2 row-span-2 glass flex flex-col border-cyan-500/20 border overflow-hidden">
+                        <div className="bg-slate-800/80 p-2 text-xs font-bold tracking-tighter text-cyan-300 border-b border-cyan-500/30 uppercase">Operational Event Log [STA]</div>
+                        <div className="flex-1 overflow-y-auto p-4 space-y-2 font-mono text-[10px]">
+                            {logs.map((l, i) => (
+                                <div key={i} className={`p-1 border-l ${l.alert ? 'border-red-500 bg-red-500/10 text-red-400' : 'border-cyan-500 text-cyan-100 opacity-80'}`}>
+                                    [{l.timestamp}] {l.msg}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* FOOTER: ANALYTICS */}
+                    <div className="col-start-2 row-start-3 glass border-cyan-500/20 border flex items-center px-6 bg-slate-950/80">
+                        <div className="flex justify-between items-center w-full gap-8 overflow-hidden">
+                            <div className="min-w-[120px]">
+                                <div className="text-[10px] opacity-40 uppercase tracking-widest font-bold">Sensors Active</div>
+                                <div className="text-xl font-bold text-cyan-400">12/12</div>
+                                <div className="text-[8px] opacity-30">UPTIME: 2471H</div>
+                            </div>
+                            <div className="min-w-[120px]">
+                                <div className="text-[10px] opacity-40 uppercase tracking-widest font-bold">Threat Counter</div>
+                                <div className="text-xl font-bold text-red-500">{stats.droneCount}</div>
+                                <div className="text-[8px] opacity-30">SECTOR: NW-7</div>
+                            </div>
+                            <div className="flex-1 border-x border-cyan-500/10 px-6 flex justify-around">
+                                <div className="text-center">
+                                    <div className="text-[9px] opacity-50 uppercase font-bold tracking-tighter text-amber-500">Strategic Level</div>
+                                    <div className="text-lg font-bold text-amber-500 drop-shadow-[0_0_10px_rgba(245,158,11,0.3)]">ORANGE_TACT</div>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-[9px] opacity-50 uppercase font-bold tracking-tighter text-green-500">Signal (dBm)</div>
+                                    <div className="text-lg font-bold text-green-500">-96.4 dBm</div>
+                                </div>
+                            </div>
+                            <div className="min-w-[120px] text-right">
+                                <div className="text-[10px] opacity-40 uppercase tracking-widest font-bold">Network Synced</div>
+                                <div className="text-xl font-bold text-green-400 opacity-80">STABLE</div>
+                                <div className="text-[8px] opacity-30 font-mono">IA-HUB SYNCED [98%]</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

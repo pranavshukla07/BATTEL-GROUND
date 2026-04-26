@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SECURE ACCESS | ABSS STA-CENTER</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --army-green: #2d332d;
+            --tactical-gold: #f59e0b;
+            --cyber-cyan: #06b6d4;
+        }
+        body {
+            background: #0a0f0a;
+            font-family: 'Share+Tech+Mono', monospace;
+            color: #06b6d4;
+            overflow: hidden;
+        }
+        .military-grid {
+            background-image: linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        .glow-border {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3), inset 0 0 10px rgba(6, 182, 212, 0.1);
+        }
+        .scanline {
+            height: 100vh;
+            background: linear-gradient(to bottom, rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            position: absolute;
+            width: 100%;
+            z-index: 50;
+        }
+        .flicker { animation: flicker 0.15s infinite; }
+        @keyframes flicker {
+            0% { opacity: 0.9; }
+            100% { opacity: 1; }
+        }
+        .typewriter {
+            overflow: hidden;
+            border-right: .15em solid orange;
+            white-space: nowrap;
+            letter-spacing: .15em;
+            animation: typing 3.5s steps(40, end), blink-caret .75s step-end infinite;
+        }
+        @keyframes typing { from { width: 0 } to { width: 100% } }
+        @keyframes blink-caret { from, to { border-color: transparent } 50% { border-color: orange; } }
+    </style>
+</head>
+<body class="military-grid h-screen flex items-center justify-center relative">
+    <div class="scanline"></div>
+    
+    {/* ADGPI Badge Simulation */}
+    <div class="absolute top-12 left-1/2 -translate-x-1/2 text-center pointer-events-none opacity-40">
+        <div class="text-amber-500 font-bold tracking-[0.5em] text-sm uppercase">ADGPI - INDIAN ARMY</div>
+        <div class="text-white text-4xl font-bold tracking-[0.3em] mt-2 italic">STA-CENTER SECTOR 7-NW</div>
+    </div>
+
+    <div id="login-container" class="w-[450px] bg-slate-900/60 backdrop-blur-xl border-2 border-cyan-500/40 p-10 glow-border relative z-10 transition-all duration-1000">
+        <div class="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-cyan-500"></div>
+        <div class="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-cyan-500"></div>
+
+        <div class="text-center mb-10">
+            <h2 class="text-xl font-bold tracking-[0.4em] text-white uppercase italic">Access Authorization</h2>
+            <div class="h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-500 to-transparent mt-2"></div>
+        </div>
+
+        <form id="login-form" class="space-y-6">
+            <div class="relative group">
+                <label class="text-[10px] uppercase tracking-widest opacity-60 mb-1 block">Officer Tactical ID</label>
+                <input type="text" value="IA-MAJOR-RAJ" class="w-full bg-slate-950 border border-cyan-500/30 p-3 text-cyan-400 focus:outline-none focus:border-cyan-400 focus:shadow-[0_0_10px_rgba(6,182,212,0.3)] transition-all font-mono" placeholder="STA-ID-XXXX">
+            </div>
+
+            <div class="relative group">
+                <label class="text-[10px] uppercase tracking-widest opacity-60 mb-1 block">Operational Crypt-Key</label>
+                <input type="password" value="********" class="w-full bg-slate-950 border border-cyan-500/30 p-3 text-cyan-400 focus:outline-none focus:border-cyan-400 focus:shadow-[0_0_10px_rgba(6,182,212,0.3)] transition-all font-mono" placeholder="**********">
+            </div>
+
+            <div class="bg-cyan-500/5 p-4 border border-cyan-500/20 text-[10px] text-amber-500 font-bold italic">
+                WARNING: Unauthorized access to STA-Center NW is punishable under IA Military Code Section 42. Remote uplink tracking is ACTIVE.
+            </div>
+
+            <button type="submit" id="auth-btn" class="w-full bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold py-4 tracking-[0.4em] uppercase transition-all shadow-lg active:scale-95 group">
+                <span id="btn-text">Initiate Uplink</span>
+            </button>
+        </form>
+
+        <div id="auth-status" class="hidden mt-8 space-y-3">
+             <div class="flex justify-between text-[10px] text-cyan-400/60 uppercase">
+                 <span>Syncing NavIC Hub...</span>
+                 <span id="sync-val">0%</span>
+             </div>
+             <div class="h-1 w-full bg-slate-800 overflow-hidden">
+                 <div id="sync-bar" class="h-full bg-cyan-500 w-0 transition-all duration-500"></div>
+             </div>
+             <div id="auth-log" class="text-[9px] font-mono opacity-50 h-10 overflow-hidden italic leading-tight"></div>
+        </div>
+    </div>
+
+    {/* Background Tech elements */}
+    <div class="absolute bottom-10 left-10 opacity-20 pointer-events-none">
+        <div class="text-[10px]">UPLINK_STRENGTH: 96.4%</div>
+        <div class="text-[10px]">NODE_ENCRYPTION: IA-X-R</div>
+    </div>
+    <div class="absolute bottom-10 right-10 opacity-20 pointer-events-none">
+        <div class="text-[10px]">SECTOR_IA: 7-NW-BASE</div>
+        <div class="text-[10px]">AUTH_MODE: BIOMETRIC_SIM</div>
+    </div>
+
+    <script>
+        const form = document.getElementById('login-form');
+        const authBtn = document.getElementById('auth-btn');
+        const btnText = document.getElementById('btn-text');
+        const status = document.getElementById('auth-status');
+        const syncBar = document.getElementById('sync-bar');
+        const syncVal = document.getElementById('sync-val');
+        const authLog = document.getElementById('auth-log');
+
+        const logs = [
+            'IA-SECURE-SOCKETS initializing...',
+            'Acquiring NavIC Lock [NAV-7]',
+            'Verifying Encryption IA-X-R',
+            'Uplink Handshake Success',
+            'Redirecting to STA-CENTER Terminal...'
+        ];
+
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            authBtn.disabled = true;
+            btnText.innerText = 'AUTHENTICATING...';
+            status.classList.remove('hidden');
+            
+            let progress = 0;
+            let logIdx = 0;
+
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 20);
+                if (progress > 100) progress = 100;
+                
+                syncBar.style.width = progress + '%';
+                syncVal.innerText = progress + '%';
+
+                if (logIdx < logs.length) {
+                    const l = document.createElement('div');
+                    l.innerText = '> ' + logs[logIdx];
+                    authLog.appendChild(l);
+                    logIdx++;
+                }
+
+                if (progress === 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        window.location.href = 'dashboard.html';
+                    }, 500);
+                }
+            }, 400);
+        };
+    </script>
+</body>
+</html>
